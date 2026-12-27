@@ -17,8 +17,11 @@ It does not include any firmware and no third-party recipe samples. It never tou
 
 ## Step by step
 
-1. **Get the file.** Open `tools/recipe_editor/recipe_editor.html` on GitHub, click **Raw** or the **Download raw file** button, and save it somewhere easy (for example your Desktop).
-2. **Open it.** Double-click the saved file. It opens in your default browser. **Microsoft Edge or Google Chrome** are recommended; Firefox works with limits (see Troubleshooting).
+1. **Get the file.** Pick one of these (all free, no account needed):
+   - **Easiest:** open [the download page](https://github.com/Swiss-Shutter-16/Reciprocity-X/raw/main/tools/recipe_editor/recipe_editor.html) (`tools/recipe_editor/recipe_editor.html`). If your browser shows the page as text instead of saving it, press **Ctrl+S** (Mac: **Cmd+S**) and save it as `recipe_editor.html` (choose "Webpage, HTML only" if asked).
+   - On GitHub, open `tools/recipe_editor/recipe_editor.html` and click the **Download raw file** button (the downward arrow at the top right of the file view).
+   - Or on the repository's front page click **Code, then Download ZIP**, unzip it, and use `tools/recipe_editor/recipe_editor.html` from the folder.
+2. **Open it.** Double-click the saved `recipe_editor.html` (it is one file; keep it anywhere). It opens in your default browser. **Microsoft Edge or Google Chrome** are recommended; Firefox works with limits (see Troubleshooting).
 3. **Load your recipes, or start fresh.**
    - Put your SD card in the computer, click **Open folder** and pick the card's `FUJIMOD/RECIPES` folder. Or click **Open files** and choose one or more `.JSN` files, or drag them onto the page.
    - Or click **New** to start a recipe from scratch.
@@ -39,7 +42,7 @@ It does not include any firmware and no third-party recipe samples. It never tou
 
 `tools/recipe_editor/recipe_editor_artifact.html` is the same editor adapted to run inside a claude.ai artifact (a sandboxed page), for people who prefer to use it online.
 
-- Public link: `<link to be added by the owner when shared>`
+- Public link: https://claude.ai/artifact/BTbx674jDBWpe6gJCuXJrq
 - In that version a single recipe is saved as `NAME.json` (the sandbox does not allow `.JSN`). **Rename it to `NAME.JSN`** before copying it to the card.
 - **Export ZIP** keeps the real `.JSN` names inside the zip, so the ZIP route avoids the rename.
 - If you see "Downloads not available here", the sandbox blocked the save; use the standalone file above instead.
