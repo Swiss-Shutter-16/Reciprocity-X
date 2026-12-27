@@ -18,7 +18,8 @@ It does not include any firmware and no third-party recipe samples. It never tou
 ## Step by step
 
 1. **Get the file.** Pick one of these (all free, no account needed):
-   - **Easiest:** open [the download page](https://github.com/Swiss-Shutter-16/Reciprocity-X/raw/main/tools/recipe_editor/recipe_editor.html) (`tools/recipe_editor/recipe_editor.html`). If your browser shows the page as text instead of saving it, press **Ctrl+S** (Mac: **Cmd+S**) and save it as `recipe_editor.html` (choose "Webpage, HTML only" if asked).
+   - **Easiest:** download [recipe_editor.html](https://github.com/Swiss-Shutter-16/Reciprocity-X/releases/latest/download/recipe_editor.html) from the [latest release](https://github.com/Swiss-Shutter-16/Reciprocity-X/releases/latest) (a single file). If your browser shows it as a page instead of saving it, press **Ctrl+S** (Mac: **Cmd+S**) and save it as `recipe_editor.html` (choose "Webpage, HTML only" if asked).
+   - Or the same file straight from the source tree: [raw file](https://github.com/Swiss-Shutter-16/Reciprocity-X/raw/main/tools/recipe_editor/recipe_editor.html).
    - On GitHub, open `tools/recipe_editor/recipe_editor.html` and click the **Download raw file** button (the downward arrow at the top right of the file view).
    - Or on the repository's front page click **Code, then Download ZIP**, unzip it, and use `tools/recipe_editor/recipe_editor.html` from the folder.
 2. **Open it.** Double-click the saved `recipe_editor.html` (it is one file; keep it anywhere). It opens in your default browser. **Microsoft Edge or Google Chrome** are recommended; Firefox works with limits (see Troubleshooting).

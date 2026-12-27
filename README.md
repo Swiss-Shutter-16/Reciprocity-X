@@ -14,7 +14,7 @@ X-T2 style menu. No install, no account, no network. **Start here: [docs/RECIPE-
 (step-by-step guide).
 
 - **Use it online (no download):** https://claude.ai/artifact/BTbx674jDBWpe6gJCuXJrq
-- **Download for desktop:** [recipe_editor.html](https://github.com/Swiss-Shutter-16/Reciprocity-X/raw/main/tools/recipe_editor/recipe_editor.html) (save the file, double-click it, works offline in Edge/Chrome)
+- **Download for desktop:** [recipe_editor.html](https://github.com/Swiss-Shutter-16/Reciprocity-X/releases/latest/download/recipe_editor.html) from the [latest release](https://github.com/Swiss-Shutter-16/Reciprocity-X/releases/latest) (save the file, double-click it, works offline in Edge/Chrome)
 
 **Recipe Builder created by Swiss-Shutter-16 (MIT).** Unofficial. The file format was derived offline and
 recipes it writes have never been loaded into a camera by us; see the guide's limits section.
