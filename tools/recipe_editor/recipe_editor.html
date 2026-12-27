@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>X-T2 FujiMod recipe builder (v0, offline)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Single self-contained file: no network, no external libraries. Open it in Edge or Chrome by double-clicking.
+  Schema derived offline from a third-party sample set; NOT verified on a camera. See README.md.
+-->
+<style>
+  :root { --bg:#000; --fg:#f2f2f2; --dim:#8a8a8a; --line:#2a2a2a; --sel:#e8730c; --err:#ff5a4d; --warn:#f0c040; --ok:#6fcf6f; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:#101010; color:var(--fg); font:14px/1.35 "Segoe UI",Arial,sans-serif; height:100%; }
+  #app { display:grid; grid-template-columns:300px minmax(420px,640px) minmax(220px,1fr); gap:12px; padding:12px; height:100%; }
+  .panel { background:var(--bg); border:1px solid #333; border-radius:6px; display:flex; flex-direction:column; min-height:0; }
+  .title { padding:8px 10px; border-bottom:1px solid var(--line); color:var(--dim); font-size:12px; letter-spacing:.06em; text-transform:uppercase; display:flex; justify-content:space-between; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; padding:8px; border-bottom:1px solid var(--line); }
+  button { background:#1c1c1c; color:var(--fg); border:1px solid #444; border-radius:4px; padding:4px 9px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--sel); } button:disabled { opacity:.4; cursor:default; }
+  #list { overflow:auto; flex:1; } .item { padding:6px 10px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  .item.sel { background:var(--sel); color:#000; } .item .f { font-family:Consolas,monospace; } .item .n { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .item.sel .n { color:#222; }
+  .item .flag { color:var(--err); font-weight:bold; } .item.sel .flag { color:#600; }
+  #drop { padding:8px 10px; color:var(--dim); font-size:12px; border-top:1px solid var(--line); }
+  body.dragging #list { outline:2px dashed var(--sel); }
+  /* the camera-style screen: 3:2 black LCD look */
+  #screen { padding:0; } #hdr { display:flex; align-items:center; gap:14px; padding:8px 12px; border-bottom:2px solid #444; }
+  #hdr .tab { width:26px; height:26px; border:1px solid #666; border-radius:4px; text-align:center; line-height:24px; color:var(--dim); font-size:12px; }
+  #hdr .tab.on { background:var(--sel); color:#000; border-color:var(--sel); } #hdr .ttl { flex:1; font-size:15px; letter-spacing:.04em; } #hdr .pg { color:var(--dim); }
+  #rows { flex:1; overflow:auto; } .row { display:flex; justify-content:space-between; align-items:center; padding:7px 14px; border-bottom:1px solid var(--line); font-size:15px; cursor:pointer; min-height:36px; }
+  .row .l { color:var(--fg); } .row .v { color:var(--fg); display:flex; gap:8px; align-items:center; } .row .ev { color:var(--dim); font-size:11px; margin-right:6px; }
+  .row.sel { background:#1d1005; outline:1px solid var(--sel); outline-offset:-1px; } .row.sel .l { color:var(--sel); } .row.sel .v { color:var(--sel); }
+  .row.err .v { color:var(--err); } .row.warn .v { color:var(--warn); } .row.off .v { color:var(--dim); }
+  .row input[type=text],.row input[type=number],.row textarea { background:#111; color:var(--fg); border:1px solid #555; border-radius:3px; padding:3px 6px; font:inherit; width:320px; max-width:60vw; }
+  .row textarea { height:70px; } .arrow { color:var(--dim); user-select:none; padding:0 4px; cursor:pointer; } .row.sel .arrow { color:var(--sel); }
+  #foot { padding:6px 12px; border-top:1px solid var(--line); color:var(--dim); font-size:12px; display:flex; justify-content:space-between; gap:8px; }
+  #side { padding:10px; overflow:auto; } #side h4 { margin:0 0 6px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+  .iss { padding:3px 0; } .iss.error { color:var(--err); } .iss.warn { color:var(--warn); } .iss.info { color:var(--dim); } .iss.ok { color:var(--ok); }
+  .note { color:var(--dim); font-size:12px; margin-top:10px; } .banner { background:#2a1200; color:#ffb070; padding:6px 10px; font-size:12px; border-bottom:1px solid #4a2200; }
+  pre#preview { background:#080808; border:1px solid #222; padding:8px; overflow:auto; font:12px/1.35 Consolas,monospace; max-height:40vh; white-space:pre; margin:6px 0 0; }
+  @media (max-width:1100px){ #app{ grid-template-columns:1fr; height:auto; } }
+body.busy{opacity:.85;cursor:progress}
+#busyMsg{display:none;z-index:9;position:fixed;top:6px;right:10px;color:#fc0;font:12px monospace}body.busy #busyMsg{display:block}
+</style>
+</head>
+<body>
+<div id="busyMsg">saving / reading...</div>
+<div id="app">
+  <div class="panel" id="folder">
+    <div class="title"><span id="folderTitle">A:\FUJIMOD\RECIPES</span><span id="count">0/72</span></div>
+    <div class="btns">
+      <button id="bOpen" title="Open one or more .JSN files">Open files</button>
+      <button id="bDir" title="Open a folder (RECIPES)">Open folder</button>
+      <button id="bNew">New</button><button id="bDup">Duplicate</button><button id="bRen">Rename file</button><button id="bDel">Delete</button>
+      <button id="bSave">Save</button><button id="bExp" title="Write all recipes to a folder, or download as a ZIP">Export folder</button>
+    </div>
+    <div id="list"></div>
+    <div id="drop">Drop .JSN files here. Nothing leaves this computer.</div>
+  </div>
+  <div class="panel" id="screen">
+    <div class="banner">Schema derived offline; not verified on camera.</div>
+    <div id="hdr"><div class="tab" id="t0">1</div><div class="tab" id="t1">2</div><div class="tab" id="t2">3</div><div class="ttl" id="ttl">IMAGE QUALITY SETTING</div><div class="pg" id="pg"></div></div>
+    <div id="rows"></div>
+    <div id="foot"><span>Up/Down select. Left/Right change. PgUp/PgDn page. Del = clear optional value.</span><span id="rec"></span></div>
+  </div>
+  <div class="panel" id="side">
+    <h4>Checks</h4><div id="issues"></div>
+    <h4 style="margin-top:14px">File preview</h4><pre id="preview"></pre>
+    <div class="note">Fields tagged S were seen in the third-party sample set, D come from its notes, U are unverified. Camera acceptance is not claimed.</div>
+  </div>
+</div>
+<input type="file" id="fileIn" accept=".jsn,.JSN,.json" multiple hidden>
+<input type="file" id="dirIn" webkitdirectory multiple hidden>
+
+<script>
+/*LOGIC-BEGIN*/
+const RE = (function () {
+  'use strict';
+  const MAX_RECIPES = 72;
+  const NAME_MAX = 30;
+  const FILM_OBSERVED = ['Provia','Velvia','Astia','Classic Chrome','Classic Negative','Eterna','Pro Neg. Std','Pro Neg. Hi','Sepia','Monochrome Red','Acros Red'];
+  const FILM_UNVERIFIED = ['Monochrome','Monochrome Yellow','Monochrome Green','Acros','Acros Yellow','Acros Green'];
+  const WB_OBSERVED = ['auto','daylight','shade','fluorescent_1','fluorescent_2','fluorescent_3','incandescent','underwater','kelvin','custom_1'];
+  const WB_UNVERIFIED = ['custom_2','custom_3'];
+  // One consistent order merged from the 53 sample files (no pairwise conflicts); new keys are inserted by it.
+  const CANON = ['protected','v','name','author','author_url','source_url','source_attribution','film_simulation','dynamic_range',
+    'grain_roughness','grain_size','color_chrome_effect','color_chrome_fx_blue','white_balance','wb_kelvin','white_balance_red',
+    'white_balance_blue','highlight','shadow','color','sharpness','stock_choices','high_iso_nr','clarity','iso','auto_iso1','overrides','description'];
+  const LUMA = { values: [{ setting: 'noise_reduction', value: 'luma_off' }] };
+  // kind: enum | int | half | text | bool | iso | kelvin | luma | grain ; ev: S sample, D sample notes, U unverified
+  // min/max hard limits (error outside); smin/smax observed range (warning outside hard-but-not-observed).
+  const FIELDS = [
+    { key:'film_simulation', label:'FILM SIMULATION', kind:'enum', page:0, ev:'S', options:FILM_OBSERVED.concat(FILM_UNVERIFIED), unverifiedOptions:FILM_UNVERIFIED },
+    { key:'grain_roughness', label:'GRAIN EFFECT', kind:'enum', page:0, ev:'S', optional:true, offLabel:'OFF', options:['weak','strong'] },
+    { key:'grain_size', label:'GRAIN SIZE', kind:'enum', page:0, ev:'S', optional:true, offLabel:'(none)', options:['small','large'] },
+    { key:'color_chrome_effect', label:'COLOR CHROME EFFECT', kind:'enum', page:0, ev:'S', optional:true, offLabel:'OFF', options:['weak','strong'] },
+    { key:'color_chrome_fx_blue', label:'COLOR CHROME FX BLUE', kind:'enum', page:0, ev:'S', optional:true, offLabel:'OFF', options:['weak','strong'] },
+    { key:'dynamic_range', label:'DYNAMIC RANGE', kind:'enum', page:0, ev:'S', options:['dr100','dr200','dr400','dr_auto'] },
+    { key:'white_balance', label:'WHITE BALANCE', kind:'enum', page:0, ev:'S', optional:true, offLabel:'(not set)', options:WB_OBSERVED.concat(WB_UNVERIFIED), unverifiedOptions:WB_UNVERIFIED },
+    { key:'wb_kelvin', label:'COLOR TEMP (K)', kind:'kelvin', page:0, ev:'S/D', optional:true, min:2500, max:10000, grid:250, offLabel:'-' },
+    { key:'white_balance_red', label:'WB SHIFT R', kind:'int', page:0, ev:'S/U', optional:true, min:-9, max:9 },
+    { key:'white_balance_blue', label:'WB SHIFT B', kind:'int', page:0, ev:'S/U', optional:true, min:-9, max:9 },
+    { key:'highlight', label:'HIGHLIGHT TONE', kind:'half', page:1, ev:'S/D', min:-2, max:2 },
+    { key:'shadow', label:'SHADOW TONE', kind:'half', page:1, ev:'S/D', min:-2, max:2 },
+    { key:'color', label:'COLOR', kind:'int', page:1, ev:'S', optional:true, min:-4, max:4 },
+    { key:'sharpness', label:'SHARPNESS', kind:'int', page:1, ev:'S/D', min:-4, max:2, smin:-2, smax:2 },
+    { key:'clarity', label:'CLARITY', kind:'int', page:1, ev:'S/U', optional:true, min:-5, max:5 },
+    { key:'high_iso_nr', label:'NOISE REDUCTION', kind:'int', page:1, ev:'S/D', min:-2, max:2 },
+    { key:'stock_choices', label:'LUMA NR OFF', kind:'luma', page:1, ev:'S' },
+    { key:'iso', label:'ISO', kind:'iso', page:1, ev:'S/U' },
+    { key:'auto_iso1.base', label:'AUTO ISO 1 BASE', kind:'int', page:1, ev:'S/U', min:100, max:6400, path:['auto_iso1','base'] },
+    { key:'auto_iso1.maximum', label:'AUTO ISO 1 MAX', kind:'int', page:1, ev:'S/D', min:400, max:6400, path:['auto_iso1','maximum'] },
+    { key:'auto_iso1.min_shutter_denominator', label:'AUTO ISO 1 MIN SHUTTER 1/x', kind:'int', page:1, ev:'S/U', min:1, max:4000, path:['auto_iso1','min_shutter_denominator'] },
+    { key:'name', label:'NAME', kind:'text', page:2, ev:'S', maxLen:NAME_MAX },
+    { key:'author', label:'AUTHOR', kind:'text', page:2, ev:'S' },
+    { key:'author_url', label:'AUTHOR URL', kind:'text', page:2, ev:'S', optional:true },
+    { key:'source_url', label:'SOURCE URL', kind:'text', page:2, ev:'S' },
+    { key:'source_attribution', label:'SOURCE ATTRIBUTION', kind:'text', page:2, ev:'S' },
+    { key:'description', label:'DESCRIPTION', kind:'text', page:2, ev:'S', optional:true, multi:true },
+    { key:'protected', label:'PROTECTED', kind:'bool', page:2, ev:'S/U' }
+  ];
+  const PAGES = ['IMAGE QUALITY SETTING', 'IMAGE QUALITY SETTING', 'RECIPE INFO'];
+
+  function parseRecipe(text) {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { return { error: 'Not valid JSON: ' + e.message }; }
+    if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return { error: 'Top level must be an object' };
+    if ('schema_version' in obj && !('v' in obj)) return { obj, unsupported: 'schema_version ' + obj.schema_version + ' (this editor reads the v:1 format of the X-T2 4.41 sample set)' };
+    return { obj };
+  }
+  const serialize = (obj) => JSON.stringify(obj, null, 2) + '\n';
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const getPath = (o, f) => f.path ? (o[f.path[0]] ? o[f.path[0]][f.path[1]] : undefined) : o[f.key];
+
+  // Rebuild with `key` set (value undefined removes it); a new key goes after the nearest earlier canonical key present.
+  function setKey(obj, key, value) {
+    const entries = Object.entries(obj);
+    const i = entries.findIndex(e => e[0] === key);
+    if (value === undefined) { if (i >= 0) entries.splice(i, 1); }
+    else if (i >= 0) entries[i][1] = value;
+    else {
+      let at = -1; const ci = CANON.indexOf(key);
+      if (ci >= 0) for (let c = ci - 1; c >= 0 && at < 0; c--) { const j = entries.findIndex(e => e[0] === CANON[c]); if (j >= 0) at = j; }
+      if (ci < 0) at = entries.length - 1;
+      entries.splice(at + 1, 0, [key, value]);
+    }
+    return Object.fromEntries(entries);
+  }
+  function setField(obj, f, value) {
+    if (f.path) {
+      const inner = Object.assign({}, obj[f.path[0]] || {});
+      const keys = Object.keys(inner);
+      inner[f.path[1]] = value;
+      if (!keys.includes(f.path[1])) { /* appended in object order */ }
+      return setKey(obj, f.path[0], inner);
+    }
+    return setKey(obj, f.key, value);
+  }
+  const LUMA_ENTRY = { setting: 'noise_reduction', value: 'luma_off' };
+  const sameEntry = (e) => e && typeof e === 'object' && e.setting === 'noise_reduction' && e.value === 'luma_off';
+  const isLumaOff = (o) => !!(o.stock_choices && Array.isArray(o.stock_choices.values) && o.stock_choices.values.some(sameEntry));
+  const lumaOnly = (o) => JSON.stringify(o.stock_choices) === JSON.stringify(LUMA);
+  // Toggle only the luma_off entry; other stock choices and unknown properties stay. Unknown shapes are left alone.
+  function toggleLuma(o, on) {
+    const sc = o.stock_choices;
+    if (sc === undefined) return on ? setKey(o, 'stock_choices', clone(LUMA)) : o;
+    if (!sc || typeof sc !== 'object' || Array.isArray(sc) || !Array.isArray(sc.values)) return o;
+    const has = sc.values.some(sameEntry);
+    if (on === has) return o;
+    const next = Object.assign({}, sc, { values: on ? sc.values.concat([clone(LUMA_ENTRY)]) : sc.values.filter(e => !sameEntry(e)) });
+    if (!on && next.values.length === 0 && Object.keys(next).length === 1) return setKey(o, 'stock_choices', undefined);
+    return setKey(o, 'stock_choices', next);
+  }
+  function fieldOf(key) { return FIELDS.find(f => f.key === key); }
+
+  function clampField(f, v) {
+    if (f.kind === 'half') { v = Math.round(v * 2) / 2; return Math.min(f.max, Math.max(f.min, v)); }
+    if (f.kind === 'int') { v = Math.round(v); return Math.min(f.max, Math.max(f.min, v)); }
+    if (f.kind === 'kelvin') { v = Math.round(v); return Math.min(f.max, Math.max(f.min, v)); }
+    return v;
+  }
+  function stepField(obj, f, dir) { // returns new obj
+    const cur = getPath(obj, f);
+    if (f.kind === 'enum') {
+      const opts = f.optional ? [undefined].concat(f.options) : f.options;
+      let i = opts.indexOf(cur); if (i < 0) i = 0;
+      i = Math.min(opts.length - 1, Math.max(0, i + dir));
+      return setField(obj, f, opts[i]);
+    }
+    if (f.kind === 'half') return setField(obj, f, clampField(f, (cur === undefined ? 0 : cur) + 0.5 * dir));
+    if (f.kind === 'int') {
+      if (cur === undefined && f.optional) return setField(obj, f, dir > 0 ? (f.min > 0 ? f.min : 0) : (f.max < 0 ? f.max : 0));
+      return setField(obj, f, clampField(f, (cur === undefined ? 0 : cur) + dir));
+    }
+    if (f.kind === 'kelvin') return setField(obj, f, clampField(f, (cur === undefined ? 5500 : cur) + f.grid * dir));
+    if (f.kind === 'bool') return setField(obj, f, dir > 0);
+    if (f.kind === 'luma') return toggleLuma(obj, dir > 0);
+    if (f.kind === 'iso') {
+      if (cur === -1 || cur === undefined) return dir > 0 ? setKey(obj, 'iso', 200) : obj;
+      const steps = [100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,12800];
+      let i = steps.findIndex(s => s >= cur); if (i < 0) i = steps.length - 1;
+      if (dir < 0 && i === 0) return setKey(obj, 'iso', -1);
+      return setKey(obj, 'iso', steps[Math.min(steps.length - 1, Math.max(0, i + dir))]);
+    }
+    return obj;
+  }
+
+  function fileNameFromName(name) {
+    let s = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!s) s = 'RECIPE';
+    return s.slice(0, 8) + '.JSN';
+  }
+  const fileNameOk = (fn) => /^[A-Z0-9_-]{1,8}\.JSN$/.test(fn);
+  function uniqueFileName(base, existing) {
+    const used = new Set(existing.map(s => s.toUpperCase()));
+    if (!used.has(base)) return base;
+    const stem = base.replace(/\.JSN$/, '');
+    for (let n = 1; n < 1000; n++) { const suf = String(n); const c = stem.slice(0, 8 - suf.length) + suf + '.JSN'; if (!used.has(c)) return c; }
+    return base;
+  }
+
+  function newRecipe(name) {
+    return {
+      protected: false, v: 1, name: name || 'New recipe', author: '', source_url: '', source_attribution: '',
+      film_simulation: 'Provia', dynamic_range: 'dr100', white_balance: 'auto', white_balance_red: 0, white_balance_blue: 0,
+      highlight: 0, shadow: 0, color: 0, sharpness: 0, high_iso_nr: 0, iso: -1,
+      auto_iso1: { base: 200, maximum: 3200, min_shutter_denominator: 60 }
+    };
+  }
+
+  // issues: {level:'error'|'warn', key, msg}
+  function validate(obj, fileName, allFileNames) {
+    const out = []; const add = (level, key, msg) => out.push({ level, key, msg });
+    if (fileName !== undefined) {
+      if (!fileNameOk(fileName)) add('error', 'file', 'File name must be 8.3: up to 8 of A-Z 0-9 _ - plus .JSN, uppercase');
+      if (allFileNames && allFileNames.filter(n => n.toUpperCase() === fileName.toUpperCase()).length > 1) add('error', 'file', 'Duplicate file name');
+      if (allFileNames && allFileNames.length > MAX_RECIPES) add('error', 'file', 'More than ' + MAX_RECIPES + ' recipes: the list shows up to ' + MAX_RECIPES);
+    }
+    if (obj.v !== 1) add('error', 'v', '"v" must be 1 for this format');
+    for (const f of FIELDS) {
+      const val = getPath(obj, f);
+      if (val === undefined) {
+        if (!f.optional && f.kind !== 'luma' && f.kind !== 'bool' && !(f.kind === 'text' && f.key === 'author')) add(f.key === 'iso' ? 'warn' : 'error', f.key, f.label + ' is missing');
+        continue;
+      }
+      switch (f.kind) {
+        case 'enum':
+          if (!f.options.includes(val)) add('warn', f.key, f.label + ': "' + val + '" is not a name seen in the samples');
+          else if (f.unverifiedOptions && f.unverifiedOptions.includes(val)) add('warn', f.key, f.label + ': "' + val + '" is an unverified spelling');
+          break;
+        case 'int': case 'half': case 'kelvin':
+          if (typeof val !== 'number' || !isFinite(val)) { add('error', f.key, f.label + ' must be a number'); break; }
+          if (f.kind !== 'half' && !Number.isInteger(val)) add('error', f.key, f.label + ' must be a whole number');
+          if (f.kind === 'half' && Math.round(val * 2) !== val * 2) add('error', f.key, f.label + ' must be in half steps');
+          if (val < f.min || val > f.max) add('error', f.key, f.label + ' ' + val + ' is outside ' + f.min + '..' + f.max);
+          else if (f.smin !== undefined && (val < f.smin || val > f.smax)) add('warn', f.key, f.label + ' ' + val + ' is outside the sample range ' + f.smin + '..' + f.smax);
+          if (f.kind === 'kelvin' && Number.isInteger(val) && val % f.grid !== 0) add('info', f.key, f.label + ': the camera is said to snap to 31 stock steps (assumed ' + f.min + '..' + f.max + ' by ' + f.grid + ' K, unverified); the value is saved as typed');
+          break;
+        case 'text':
+          if (typeof val !== 'string') add('error', f.key, f.label + ' must be text');
+          else if (f.maxLen && val.length > f.maxLen) add('warn', f.key, f.label + ' is longer than the ' + f.maxLen + ' characters seen in the samples');
+          else if (f.key === 'name' && val.trim() === '') add('error', f.key, 'NAME is empty');
+          break;
+        case 'bool': if (typeof val !== 'boolean') add('error', f.key, f.label + ' must be true or false'); break;
+        case 'iso':
+          if (!(val === -1 || (Number.isInteger(val) && val >= 100 && val <= 12800))) add('error', 'iso', 'ISO must be -1 (auto) or 100..12800');
+          else if (val !== -1) add('warn', 'iso', 'A fixed ISO value has not been seen in the samples (all use -1)');
+          break;
+        case 'luma':
+          if (obj.stock_choices !== undefined && !lumaOnly(obj)) add('warn', 'stock_choices', 'stock_choices holds content other than LUMA NR OFF; it is preserved' + (Array.isArray(obj.stock_choices && obj.stock_choices.values) ? '' : ' and the toggle is disabled'));
+          break;
+      }
+    }
+    if (obj.white_balance === 'kelvin' && obj.wb_kelvin === undefined) add('error', 'wb_kelvin', 'WHITE BALANCE kelvin needs a COLOR TEMP');
+    if (obj.white_balance !== 'kelvin' && obj.wb_kelvin !== undefined) add('warn', 'wb_kelvin', 'COLOR TEMP is set but WHITE BALANCE is not kelvin');
+    if (obj.grain_size !== undefined && obj.grain_roughness === undefined) add('warn', 'grain_size', 'GRAIN SIZE is set but GRAIN EFFECT is off');
+    if (obj.grain_roughness !== undefined && obj.grain_size === undefined) add('warn', 'grain_size', 'GRAIN EFFECT is set without a GRAIN SIZE (all samples have both)');
+    if (obj.auto_iso1 && obj.auto_iso1.base > obj.auto_iso1.maximum) add('error', 'auto_iso1', 'AUTO ISO base is above the maximum');
+    if (obj.overrides !== undefined && (Number.isInteger(obj.highlight) && Number.isInteger(obj.shadow))) add('warn', 'overrides', 'overrides is preserved but not interpreted');
+    const known = new Set(CANON);
+    for (const k of Object.keys(obj)) if (!known.has(k)) add('warn', k, 'Unknown key "' + k + '" is preserved unchanged');
+    return out;
+  }
+
+  // ZIP (store only) for exporting a folder without any library.
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+  // Clear dirty only if the record was not edited since the write began (rev unchanged, same file name).
+  function markSaved(rec, rev, file) { if ((rec.rev || 0) === rev && rec.file === file) { rec.dirty = false; return true; } return false; }
+  function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_T[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function makeZip(files) { // files: [{name, bytes}]
+    const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
+    const u16 = (n) => [n & 255, (n >>> 8) & 255]; const u32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+    for (const f of files) {
+      const nm = enc.encode(f.name); const crc = crc32(f.bytes); const sz = f.bytes.length;
+      const local = Uint8Array.from([0x50,0x4b,3,4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0)]);
+      parts.push(local, nm, f.bytes);
+      central.push(Uint8Array.from([0x50,0x4b,1,2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nm);
+      offset += local.length + nm.length + sz;
+    }
+    let csize = 0; for (const c of central) csize += c.length;
+    const end = Uint8Array.from([0x50,0x4b,5,6, 0,0, 0,0, ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(offset), 0,0]);
+    const all = parts.concat(central, [end]); let total = 0; for (const p of all) total += p.length;
+    const out = new Uint8Array(total); let o = 0; for (const p of all) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  return { MAX_RECIPES, NAME_MAX, CANON, FIELDS, PAGES, LUMA, parseRecipe, serialize, clone, getPath, setKey, setField, fieldOf, isLumaOff, lumaOnly, toggleLuma, clampField, stepField,
+    fileNameFromName, fileNameOk, uniqueFileName, newRecipe, validate, crc32, makeZip, markSaved };
+})();
+/*LOGIC-END*/
+
+/* ---------------- UI (browser only) ---------------- */
+(function () {
+  if (typeof document === 'undefined') return;
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder(), dec = new TextDecoder('utf-8');
+  const recs = []; // {file, obj, text (original bytes as text), unsupported, dirty, error}
+  let cur = -1, page = 0, rowSel = 0;
+
+  function cr() { return recs[cur]; }
+  let busy = 0; // >0 while a file read/save/export is in flight: all mutations are blocked
+  async function withBusy(fn) { busy++; document.body.classList.add('busy'); try { return await fn(); } finally { busy--; if (!busy) document.body.classList.remove('busy'); } }
+  ['input','keydown','click','change','paste','drop'].forEach(t => document.addEventListener(t, (e) => { if (busy && e.isTrusted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true)); // programmatic download-anchor clicks (untrusted) pass through
+  function names() { return recs.map(r => r.file); }
+  function issuesFor(r) { return r.unsupported || r.error ? [] : RE.validate(r.obj, r.file, names()); }
+  function toText(r) { return r.unsupported || r.error ? r.text : RE.serialize(r.obj); }
+
+  function addRecord(file, text) {
+    const p = RE.parseRecipe(text);
+    const r = { file, text, obj: p.obj, unsupported: p.unsupported, error: p.error, dirty: false };
+    const i = recs.findIndex(x => x.file.toUpperCase() === file.toUpperCase());
+    if (i >= 0 && recs[i].dirty && !confirm(recs[i].file + ' has unsaved edits. Replace it with the file you opened?')) return;
+    if (i >= 0) { recs[i] = r; cur = i; } else { recs.push(r); cur = recs.length - 1; }
+  }
+  async function readFiles(files) { if (busy) return; await withBusy(() => readFilesInner(files)); }
+  async function readFilesInner(files) {
+    for (const f of files) { if (!/\.jsn$/i.test(f.name)) continue; addRecord(f.name.toUpperCase().endsWith('.JSN') ? f.name : f.name, dec.decode(await f.arrayBuffer())); }
+    render();
+  }
+  function fmtVal(f, o) {
+    const v = RE.getPath(o, f);
+    if (f.kind === 'luma') return RE.isLumaOff(o) ? (RE.lumaOnly(o) ? 'ON' : 'ON (+ others kept)') : (o.stock_choices ? 'OFF (others kept)' : 'OFF');
+    if (v === undefined) return f.offLabel || '-';
+    if (f.kind === 'iso') return v === -1 ? 'AUTO' : String(v);
+    if (f.kind === 'bool') return v ? 'YES' : 'NO';
+    if (f.kind === 'half' || f.kind === 'int') return (v > 0 ? '+' : '') + v;
+    if (f.kind === 'kelvin') return v + ' K';
+    return String(v);
+  }
+  function render() {
+    // list
+    const list = $('list'); list.textContent = '';
+    recs.forEach((r, i) => {
+      const bad = r.error || issuesFor(r).some(x => x.level === 'error');
+      const d = document.createElement('div'); d.className = 'item' + (i === cur ? ' sel' : '');
+      d.innerHTML = '<span class="f"></span><span class="n"></span>';
+      d.firstChild.textContent = r.file + (r.dirty ? ' *' : ''); d.lastChild.textContent = (bad ? '! ' : '') + (r.obj && r.obj.name ? r.obj.name : r.error || '');
+      if (bad) d.firstChild.classList.add('flag');
+      d.onclick = () => { cur = i; rowSel = 0; render(); };
+      list.appendChild(d);
+    });
+    $('count').textContent = recs.length + '/' + RE.MAX_RECIPES;
+    const has = cur >= 0; for (const id of ['bDup','bRen','bDel','bSave']) $(id).disabled = !has; $('bExp').disabled = !recs.length;
+    // screen
+    const rows = $('rows'); rows.textContent = '';
+    [0,1,2].forEach(i => $('t' + i).classList.toggle('on', i === page));
+    $('ttl').textContent = RE.PAGES[page]; $('pg').textContent = 'PAGE ' + (page + 1) + '/3';
+    const issues = has ? issuesFor(cr()) : [];
+    if (!has) { rows.innerHTML = '<div class="row"><span class="l">No recipe open. Use Open files, Open folder, New, or drop .JSN files.</span></div>'; }
+    else if (cr().error || cr().unsupported) { rows.innerHTML = '<div class="row"><span class="l"></span></div>'; rows.firstChild.firstChild.textContent = cr().error || ('Not editable here: ' + cr().unsupported + '. It is kept byte for byte.'); }
+    else {
+      const fs = RE.FIELDS.filter(f => f.page === page); if (rowSel >= fs.length) rowSel = fs.length - 1; if (rowSel < 0) rowSel = 0;
+      const o = cr().obj;
+      fs.forEach((f, i) => {
+        const row = document.createElement('div'); const is = issues.filter(x => x.key === f.key || (f.path && x.key === f.path[0]));
+        row.className = 'row' + (i === rowSel ? ' sel' : '') + (is.some(x => x.level === 'error') ? ' err' : is.some(x => x.level === 'warn') ? ' warn' : '') + (RE.getPath(o, f) === undefined ? ' off' : '');
+        const l = document.createElement('span'); l.className = 'l'; l.textContent = f.label; const v = document.createElement('span'); v.className = 'v';
+        const ev = document.createElement('span'); ev.className = 'ev'; ev.textContent = f.ev; v.appendChild(ev);
+        if (f.kind === 'text') {
+          const inp = document.createElement(f.multi ? 'textarea' : 'input'); if (!f.multi) inp.type = 'text'; inp.value = RE.getPath(o, f) === undefined ? '' : RE.getPath(o, f);
+          inp.oninput = () => { edit(RE.setField(cr().obj, f, (inp.value === '' && f.optional) ? undefined : inp.value), true); };
+          inp.onfocus = () => { rowSel = i; }; v.appendChild(inp);
+        } else if (f.kind === 'bool' || f.kind === 'luma' || f.kind === 'enum' || f.kind === 'half' || f.kind === 'int' || f.kind === 'kelvin' || f.kind === 'iso') {
+          const a1 = document.createElement('span'); a1.className = 'arrow'; a1.textContent = '\u25C0'; a1.onclick = (e) => { e.stopPropagation(); rowSel = i; step(f, -1); };
+          const a2 = document.createElement('span'); a2.className = 'arrow'; a2.textContent = '\u25B6'; a2.onclick = (e) => { e.stopPropagation(); rowSel = i; step(f, 1); };
+          const t = document.createElement('span'); t.textContent = fmtVal(f, o); t.style.minWidth = '110px'; t.style.textAlign = 'center';
+          v.append(a1, t, a2);
+        }
+        row.append(l, v); row.onclick = (e) => { rowSel = i; if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') { Array.from(rows.children).forEach((c, j) => c.classList.toggle('sel', j === i)); return; } render(); }; row.onwheel = (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; e.preventDefault(); rowSel = i; step(f, e.deltaY < 0 ? 1 : -1); };
+        rows.appendChild(row);
+      });
+    }
+    $('rec').textContent = has ? cr().file : '';
+    // issues + preview
+    const box = $('issues'); box.textContent = '';
+    if (has && !cr().error) {
+      if (!issues.length) { const d = document.createElement('div'); d.className = 'iss ok'; d.textContent = 'No problems found (schema checks only).'; box.appendChild(d); }
+      issues.forEach(x => { const d = document.createElement('div'); d.className = 'iss ' + x.level; d.textContent = (x.level === 'error' ? 'ERROR ' : x.level === 'info' ? 'info  ' : 'warn  ') + x.msg; box.appendChild(d); });
+    } else if (has) { const d = document.createElement('div'); d.className = 'iss error'; d.textContent = cr().error; box.appendChild(d); }
+    $('preview').textContent = has ? toText(cr()) : '';
+  }
+  function edit(obj, soft) {
+    if (busy) return; const r = cr(); r.obj = obj; r.dirty = true; r.rev = (r.rev || 0) + 1;
+    if (soft) { // typing in a text box: update checks/preview only so the box keeps focus
+      const issues = issuesFor(r); const box = $('issues'); box.textContent = '';
+      if (!issues.length) { const d = document.createElement('div'); d.className = 'iss ok'; d.textContent = 'No problems found (schema checks only).'; box.appendChild(d); }
+      issues.forEach(x => { const d = document.createElement('div'); d.className = 'iss ' + x.level; d.textContent = (x.level === 'error' ? 'ERROR ' : x.level === 'info' ? 'info  ' : 'warn  ') + x.msg; box.appendChild(d); });
+      $('preview').textContent = RE.serialize(obj);
+      const it = $('list').children[cur]; if (it) it.firstChild.textContent = r.file + ' *';
+    } else render();
+  }
+  function step(f, dir) { if (cur < 0 || cr().unsupported || cr().error) return; edit(RE.stepField(cr().obj, f, dir)); }
+
+  // commands
+  function newR() { if (recs.length >= RE.MAX_RECIPES) { alert('The list shows up to ' + RE.MAX_RECIPES + ' recipes.'); return; } const o = RE.newRecipe('New recipe'); recs.push({ file: RE.uniqueFileName('NEWRECIP.JSN', names()), obj: o, text: '', dirty: true }); cur = recs.length - 1; page = 0; rowSel = 0; render(); }
+  function dup() { if (cur < 0 || recs.length >= RE.MAX_RECIPES) return; const r = cr(); const o = r.obj ? RE.clone(r.obj) : null; const f = RE.uniqueFileName(r.file.replace(/\.JSN$/i, '').slice(0, 6).toUpperCase() + '.JSN', names());
+    recs.push({ file: f, obj: o, text: r.text, unsupported: r.unsupported, error: r.error, dirty: true }); cur = recs.length - 1; render(); }
+  function ren() { if (cur < 0) return; const n = prompt('File name (8.3, A-Z 0-9 _ -, .JSN):', cr().file); if (n === null) return; const u = n.trim().toUpperCase(); if (!RE.fileNameOk(u)) { alert('Not a valid 8.3 file name.'); return; }
+    if (recs.some((x, i) => i !== cur && x.file.toUpperCase() === u)) { alert('That file name is already in the list.'); return; } cr().file = u; cr().dirty = true; cr().rev = (cr().rev || 0) + 1; render(); }
+  function del() { if (cur < 0) return; if (!confirm('Remove ' + cr().file + ' from this list? (Files on disk are not touched.)')) return; recs.splice(cur, 1); cur = Math.min(cur, recs.length - 1); render(); }
+  function download(name, bytes, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+  async function save() {
+    if (cur < 0) return; const r = cr(); const errs = issuesFor(r).filter(x => x.level === 'error');
+    if (errs.length && !confirm('This recipe has ' + errs.length + ' error(s). Save anyway?')) return;
+    const savedRev = r.rev || 0, savedFile = r.file; const bytes = enc.encode(toText(r));
+    await withBusy(async () => { try { if (window.showSaveFilePicker) { const h = await window.showSaveFilePicker({ suggestedName: r.file, types: [{ description: 'FujiMod recipe', accept: { 'application/json': ['.JSN'] } }] }); const w = await h.createWritable(); await w.write(bytes); await w.close(); } else download(r.file, bytes, 'application/json'); if (recs.includes(r)) RE.markSaved(r, savedRev, savedFile); render(); }
+    catch (e) { if (e && e.name !== 'AbortError') alert('Save failed: ' + e.message); } });
+  }
+  async function exportAll() {
+    const bad = recs.filter(r => r.error || issuesFor(r).some(x => x.level === 'error'));
+    if (bad.length && !confirm(bad.length + ' recipe(s) have errors. Export anyway?')) return;
+    const snap = recs.filter(r => !r.error).map(r => ({ r, name: r.file, rev: r.rev || 0, text: toText(r) }));
+    const files = snap.map(s => ({ name: s.name, bytes: enc.encode(s.text) }));
+    await withBusy(async () => { try {
+      if (window.showDirectoryPicker) { const d = await window.showDirectoryPicker({ mode: 'readwrite' }); for (const f of files) { const h = await d.getFileHandle(f.name, { create: true }); const w = await h.createWritable(); await w.write(f.bytes); await w.close(); } let kept = 0; for (const s of snap) { if (!(recs.includes(s.r) && RE.markSaved(s.r, s.rev, s.name))) kept++; } render(); alert('Wrote ' + files.length + ' files. Existing files with the same names were replaced.' + (kept ? ' ' + kept + ' recipe(s) changed during export and are still marked unsaved.' : '')); }
+      else download('RECIPES.zip', RE.makeZip(files), 'application/zip');
+    } catch (e) { if (e && e.name !== 'AbortError') alert('Export failed: ' + e.message); } });
+  }
+  async function openDir() {
+    if (window.showDirectoryPicker) { try { const d = await window.showDirectoryPicker({ mode: 'read' }); const fs = []; for await (const [n, h] of d.entries()) if (h.kind === 'file' && /\.jsn$/i.test(n)) fs.push(await h.getFile()); $('folderTitle').textContent = d.name; await readFiles(fs); } catch (e) { if (e && e.name !== 'AbortError') alert(e.message); } }
+    else $('dirIn').click();
+  }
+
+  $('bOpen').onclick = () => $('fileIn').click(); $('bDir').onclick = openDir; $('bNew').onclick = newR; $('bDup').onclick = dup; $('bRen').onclick = ren; $('bDel').onclick = del; $('bSave').onclick = save; $('bExp').onclick = exportAll;
+  $('fileIn').onchange = (e) => { readFiles(e.target.files); e.target.value = ''; }; $('dirIn').onchange = (e) => { readFiles(e.target.files); e.target.value = ''; };
+  ['dragenter','dragover'].forEach(t => document.addEventListener(t, (e) => { e.preventDefault(); document.body.classList.add('dragging'); }));
+  ['dragleave','drop'].forEach(t => document.addEventListener(t, (e) => { e.preventDefault(); document.body.classList.remove('dragging'); }));
+  document.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files) readFiles(e.dataTransfer.files); });
+  [0,1,2].forEach(i => { $('t' + i).onclick = () => { page = i; rowSel = 0; render(); }; });
+  document.addEventListener('keydown', (e) => {
+    const tag = e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
+    if (cur < 0 || cr().error || cr().unsupported) return; const fs = RE.FIELDS.filter(f => f.page === page); const f = fs[rowSel];
+    if (e.key === 'ArrowDown') { rowSel = Math.min(fs.length - 1, rowSel + 1); render(); } else if (e.key === 'ArrowUp') { rowSel = Math.max(0, rowSel - 1); render(); }
+    else if (e.key === 'ArrowRight') { step(f, 1); } else if (e.key === 'ArrowLeft') { step(f, -1); }
+    else if (e.key === 'PageDown') { page = Math.min(2, page + 1); rowSel = 0; render(); } else if (e.key === 'PageUp') { page = Math.max(0, page - 1); rowSel = 0; render(); }
+    else if (e.key === 'Delete' && f && f.optional && f.kind !== 'text') { edit(RE.setField(cr().obj, f, undefined)); }
+    else return; e.preventDefault();
+  });
+  window.addEventListener('beforeunload', (e) => { if (recs.some(r => r.dirty)) { e.preventDefault(); e.returnValue = ''; } });
+  render();
+  window.__RE_UI = { addRecord, render, recs: () => recs, select: (i) => { cur = i; render(); } };
+})();
+</script>
+</body>
+</html>
