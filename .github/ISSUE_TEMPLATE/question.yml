@@ -1,0 +1,20 @@
+name: Question
+description: Ask how something works
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: Please do **not** attach firmware files, camera dumps, RAW files or third-party recipe packs.
+  - type: textarea
+    id: q
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I did not include firmware, dumps, RAW files, third-party recipe packs or personal data.
+          required: true

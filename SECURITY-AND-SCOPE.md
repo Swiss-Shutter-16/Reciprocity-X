@@ -16,6 +16,7 @@
 
 ## Reporting
 
-Report a problem (including accidentally included proprietary material or personal data) through the
-repository's private security-advisory form if enabled, otherwise by opening an issue that does not
-repeat the sensitive content.
+Report a problem privately (including accidentally included proprietary material or personal data) with
+the repository's **Security** tab, then **Report a vulnerability** (GitHub private vulnerability
+reporting is enabled). For ordinary bugs and questions use Issues or Discussions, and never attach
+firmware, dumps, RAW files or third-party recipe packs.

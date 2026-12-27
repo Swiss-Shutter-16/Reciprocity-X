@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in the recipe builder or a tool does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** attach firmware files, camera dumps, RAW files or third-party recipe packs.
+        Paste short text instead (a few lines of a recipe is fine if it is your own).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version (for the recipe builder)
+  - type: dropdown
+    id: variant
+    attributes:
+      label: Which version?
+      options:
+        - recipe_editor.html (download)
+        - recipe_editor_artifact.html (claude.ai artifact)
+        - A Python tool
+        - Documentation
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I did not include firmware, dumps, RAW files, third-party recipe packs or personal data.
+          required: true

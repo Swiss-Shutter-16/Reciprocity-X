@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/Swiss-Shutter-16/Reciprocity-X/discussions
+    about: Ask a question or share an idea in Discussions.
+  - name: Report a security or privacy problem privately
+    url: https://github.com/Swiss-Shutter-16/Reciprocity-X/security/advisories/new
+    about: For accidentally included proprietary material or personal data, do not open a public issue.
