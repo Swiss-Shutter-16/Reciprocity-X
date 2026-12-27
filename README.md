@@ -7,6 +7,15 @@ FujiMod-compatible recipe files, plus a single-file recipe editor.
 "Fujifilm", "X-T2" and "FujiMod" are names of their respective owners and are used only to say what
 this material is about.
 
+## Recipe Builder
+
+A single-file, offline web page for building and editing FujiMod X-T2 recipe (`.JSN`) files with an
+X-T2 style menu. No install, no account, no network. **Start here: [docs/RECIPE-BUILDER.md](docs/RECIPE-BUILDER.md)**
+(step-by-step guide). The tool itself is `tools/recipe_editor/recipe_editor.html`.
+
+**Recipe Builder created by Swiss-Shutter-16 (MIT).** Unofficial. The file format was derived offline and
+recipes it writes have never been loaded into a camera by us; see the guide's limits section.
+
 ## Status (please read)
 
 - This is **offline research**. Nothing here has been verified on a camera, except where a note
@@ -27,6 +36,7 @@ this material is about.
 
 | Path | What it is |
 | --- | --- |
+| `docs/RECIPE-BUILDER.md` | Plain-language user guide for the recipe builder. |
 | `tools/recipe_editor/` | Single-file HTML editor for FujiMod X-T2 `.JSN` recipes, its README and an offline Node test. |
 | `tools/xt2_*.py` | Host-side Python helpers (white balance, calibration steps, config survey, action mode and similar). |
 | `tests/` | Offline unit tests for those helpers. |
